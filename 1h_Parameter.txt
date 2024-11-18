@@ -1,0 +1,25 @@
+input
+{
+Nx = 4
+Ny = 4
+t  = 3.0
+J  = 1.0
+
+Ifphi0 = 0
+sweepnum = 20
+sweepmaxdim = 200
+sweepcutoff = 1E-16
+
+Ifbasis = 1
+Ifmeasure = 1
+holespin = 0
+measurenum = 200
+sigmatj = 1
+Phasestring = 1
+Ifsym = 1
+IfHt = 1
+IfHJ = 1
+IfA = 1
+
+
+}
