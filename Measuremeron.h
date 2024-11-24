@@ -345,6 +345,7 @@ class Measure
     void Measure::measureHt()
     {
         auto N = Nx * Ny;
+        int Nvor =(Nx - 1)* (Ny - 1);
         auto lattice = squareLattice(Nx,Ny);
         int sym_num = (Nx == Ny)? (7):(3);
         if (Ifsym==0) sym_num = 0 ;
@@ -359,43 +360,46 @@ class Measure
             ampo += -sigmatj*t,"Cdagdn",bnd.s2,"Cdn",bnd.s1;
         }
         auto Ht = toMPO(ampo);
-        for (int psr = 0; psr < pssize; psr++){
-            for (int psl = 0; psl < pssize; psl++){
-
-                std::vector<std::vector<bool>> label_visited(N,std::vector<bool>(N));
-                for (int j = 0; j < N;j++)
-                for(int i = 0; i < N; i++)
-                    label_visited[i][j] = 0;
+        std::vector<std::vector<bool>> label_visited(N*Nvor,std::vector<bool>(N*Nvor));
+        for (int j = 0; j < N*Nvor;j++)
+        for(int i = 0; i < N*Nvor; i++)
+            label_visited[i][j] = 0;  
+        for (int vr = 0; vr < Nvor; vr++){
+            for (int vl = 0; vl < Nvor; vl++){
 
                 for (int i = 1; i <= N; i++){
                     for (int j = i; j <= N; j++)
                     {
-                        if ((label_visited[i-1][j-1])||(label_visited[j-1][i-1])) continue;
-                        std::complex<double> Htvalue = innerC(ctilde_array_psl[(i-1)*pssize+psl],Ht,ctilde_array_psl[(j-1)*pssize+psr]);
+                        if ((label_visited[Nvor*(i-1)+vl][Nvor*(j-1)+vr])||(label_visited[Nvor*(j-1)+vr][Nvor*(i-1)+vl])) continue;
+                        if ((script[i-1][vl]==N*Nvor)||(script[j-1][vr]==N*Nvor)) continue;
+                        int matele_r = script[j-1][vr]+1; int matele_l = script[i-1][vl]+1;
+                        std::complex<double> Htvalue = innerC(ctilde_array_psl[matele_l-1],Ht,ctilde_array_psl[matele_r-1]);
                         if(std::abs(Htvalue)<1e-15) Htvalue=0;
                         for (int sym_index = 0; sym_index < sym_num + 1; sym_index++){
-                            int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index);
-                            if ((label_visited[S_i-1][S_j-1])||(label_visited[S_j-1][S_i-1])) continue;
+                            int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index),S_vl=sym_opevox(vl,sym_index),S_vr=sym_opevox(vr,sym_index);
+                            if ((label_visited[Nvor*(S_i-1)+S_vl][Nvor*(S_j-1)+S_vr])||(label_visited[Nvor*(S_j-1)+S_vr][Nvor*(S_i-1)+S_vl])) continue;
+                            if ((script[S_i-1][S_vl]==N*Nvor)||(script[S_j-1][S_vr]==N*Nvor)) continue;
                             int Iscon = Isconj(sym_index);
-                            if(S_i==S_j)
+                            int matele_Sr = script[S_j-1][S_vr]+1; int matele_Sl = script[S_i-1][S_vl]+1;
+                            if((S_i==S_j)&&(S_vr==S_vl))
                             {
-                                irowHt.push_back(S_i * pssize + psl); icolHt.push_back(S_j * pssize + psr);
+                                irowHt.push_back(matele_Sl); icolHt.push_back(matele_Sr);
                                 valHt.push_back(std::real(Htvalue));
                             }
                             else
                             {
-                                irowHt.push_back(S_i * pssize + psl); icolHt.push_back(S_j * pssize + psr);
+                                irowHt.push_back(matele_Sl); icolHt.push_back(matele_Sr);
                                 std::complex<double> Htvaluesym =(Iscon)?(std::conj(Htvalue)):(Htvalue);
-                                Htvaluesym = Htvaluesym * sym_phase(get_pssign(PST_t[psl], 0), get_pssign(PST_t[psr], 0), sym_index, holespin);
+                                Htvaluesym = Htvaluesym * sym_phase(get_pssign(PST_t[0], 0), get_pssign(PST_t[0], 0), sym_index, holespin);
                                 valHt.push_back(Htvaluesym);
-                                irowHt.push_back(S_j * pssize + psr);icolHt.push_back(S_i * pssize + psl);
+                                irowHt.push_back(matele_Sr);icolHt.push_back(matele_Sl);
                                 valHt.push_back(std::conj(Htvaluesym));
                             }
-                            label_visited[S_i-1][S_j-1] = 1;
-                            label_visited[S_j-1][S_i-1] = 1;
+                            label_visited[Nvor*(S_i-1)+S_vl][Nvor*(S_j-1)+S_vr] = 1;
+                            label_visited[Nvor*(S_j-1)+S_vr][Nvor*(S_i-1)+S_vl] = 1;
                         }
                     }
-                    std::cout<<"finishHt"<<i<<std::endl;
+                    std::cout<<"finishHt"<<vr<<"_"<<vl<<std::endl;
                 }
             }
         }
@@ -405,6 +409,7 @@ class Measure
     void Measure::measureHJ()
     {
         auto N = Nx * Ny;
+        int Nvor =(Nx - 1)* (Ny - 1);
         int sym_num = (Nx == Ny)? (7):(3);
         std::vector<int>  irowHJ, icolHJ;
         std::vector<std::complex<double>>  valHJ;
@@ -419,43 +424,46 @@ class Measure
             ampo +=-0.25*J,"Ntot",bnd.s1,"Ntot",bnd.s2;
         }
         auto HJ = toMPO(ampo);
-        for (int psr = 0; psr < pssize; psr++){
-            for (int psl = 0; psl < pssize; psl++){
-
-                std::vector<std::vector<bool>> label_visited(N,std::vector<bool>(N));
-                for (int j = 0; j < N;j++)
-                for(int i = 0; i < N; i++)
-                    label_visited[i][j] = 0;
+        std::vector<std::vector<bool>> label_visited(N*Nvor,std::vector<bool>(N*Nvor));
+        for (int j = 0; j < N*Nvor;j++)
+        for(int i = 0; i < N*Nvor; i++)
+            label_visited[i][j] = 0;
+        for (int vr = 0; vr < Nvor; vr++){
+            for (int vl = 0; vl < Nvor; vl++){
 
                 for (int i = 1; i <= N; i++){
                     for (int j = i; j <= N; j++)
                     {
-                        if ((label_visited[i-1][j-1])||(label_visited[j-1][i-1])) continue;
-                        std::complex<double> HJvalue = innerC(ctilde_array_psl[(i-1)*pssize+psl],HJ,ctilde_array_psl[(j-1)*pssize+psr]);
+                        if ((label_visited[Nvor*(i-1)+vl][Nvor*(j-1)+vr])||(label_visited[Nvor*(j-1)+vr][Nvor*(i-1)+vl])) continue;
+                        if ((script[i-1][vl]==N*Nvor)||(script[j-1][vr]==N*Nvor)) continue;
+                        int matele_r = script[j-1][vr]+1; int matele_l = script[i-1][vl]+1;
+                        std::complex<double> HJvalue = innerC(ctilde_array_psl[matele_l-1],HJ,ctilde_array_psl[matele_r-1]);
                         if(std::abs(HJvalue)<1e-15) HJvalue=0;
                         for (int sym_index = 0; sym_index < sym_num + 1; sym_index++){
-                            int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index);
-                            if ((label_visited[S_i-1][S_j-1])||(label_visited[S_j-1][S_i-1])) continue;
+                            int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index),S_vl=sym_opevox(vl,sym_index),S_vr=sym_opevox(vr,sym_index);
+                            if ((label_visited[Nvor*(S_i-1)+S_vl][Nvor*(S_j-1)+S_vr])||(label_visited[Nvor*(S_j-1)+S_vr][Nvor*(S_i-1)+S_vl])) continue;
+                            if ((script[S_i-1][S_vl]==N*Nvor)||(script[S_j-1][S_vr]==N*Nvor)) continue;
                             int Iscon = Isconj(sym_index);
-                            if(S_i==S_j)
+                            int matele_Sr = script[S_j-1][S_vr]+1; int matele_Sl = script[S_i-1][S_vl]+1;
+                            if((S_i==S_j)&&(S_vr==S_vl))
                             {
-                                irowHJ.push_back(S_i * pssize + psl); icolHJ.push_back(S_j * pssize + psr);
+                                irowHJ.push_back(matele_Sl); icolHJ.push_back(matele_Sr);
                                 valHJ.push_back(std::real(HJvalue));
                             }
                             else
                             {
-                                irowHJ.push_back(S_i * pssize + psl); icolHJ.push_back(S_j * pssize + psr);
+                                irowHJ.push_back(matele_Sl); icolHJ.push_back(matele_Sr);
                                 std::complex<double> HJvaluesym =(Iscon)?(std::conj(HJvalue)):(HJvalue);
-                                HJvaluesym = HJvaluesym * sym_phase(get_pssign(PST_t[psl], 0), get_pssign(PST_t[psr], 0), sym_index, holespin);
+                                HJvaluesym = HJvaluesym * sym_phase(get_pssign(PST_t[0], 0), get_pssign(PST_t[0], 0), sym_index, holespin);
                                 valHJ.push_back(HJvaluesym);
-                                irowHJ.push_back(S_j * pssize + psr);icolHJ.push_back(S_i * pssize + psl);
+                                irowHJ.push_back(matele_Sr);icolHJ.push_back(matele_Sl);
                                 valHJ.push_back(std::conj(HJvaluesym));
                             }
-                            label_visited[S_i-1][S_j-1] = 1;
-                            label_visited[S_j-1][S_i-1] = 1;
+                            label_visited[Nvor*(S_i-1)+S_vl][Nvor*(S_j-1)+S_vr] = 1;
+                            label_visited[Nvor*(S_j-1)+S_vr][Nvor*(S_i-1)+S_vl] = 1;
                         }
                     }
-                    std::cout<<"finishHJ"<<i<<std::endl;
+                    std::cout<<"finishHJ"<<vr<<"_"<<vl<<std::endl;
                 }
             }
         }
@@ -465,6 +473,7 @@ class Measure
     void Measure::measureZi()
     {
         auto N = Nx * Ny;
+        int Nvor =(Nx - 1)* (Ny - 1);
         int sym_num = (Nx == Ny)? (7):(3);
         std::vector<int>  irowZi, icolZi;
         std::vector<std::complex<double>>  valZi;
@@ -484,32 +493,35 @@ class Measure
         }
 
         for (int psl = 0; psl < (int)PST_Zi.size(); psl++){
-        for (int psr = 0 ;psr < pssize; psr++){
-
-            std::vector<std::vector<bool>> label_visited(N,std::vector<bool>(N));
-            for (int j = 0; j < N;j++)
+            std::vector<std::vector<bool>> label_visited(N,std::vector<bool>(N*Nvor));
+            for (int j = 0; j < N*Nvor;j++)
                 for(int i = 0; i < N; i++)
                     label_visited[i][j] = 0;
+            for (int vr = 0 ;vr < Nvor; vr++){
 
             for (int i = 1; i <= N; i++)
             {   
                 for (int j = 1; j <= N; j++)
                 {   
-                    if (label_visited[i-1][j-1]) continue;
-                    std::complex<double> Zivalue = innerC(barec_array[(i-1)*(int)PST_Zi.size()+psl],ctilde_array_psl[(j-1)*pssize+psr]);
+                    if (label_visited[i-1][Nvor*(j-1)+vr]) continue;
+                        if (script[j-1][vr]==N*Nvor) continue;
+                        int matele_r = script[j-1][vr]+1;
+                    std::complex<double> Zivalue = innerC(barec_array[(i-1)*(int)PST_Zi.size()+psl],ctilde_array_psl[matele_r-1]);
                     if(std::abs(Zivalue)<1e-15) Zivalue=0;    
                     for (int sym_index = 0; sym_index < sym_num + 1; sym_index++){
-                        int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index);
-                        if (label_visited[S_i-1][S_j-1]) continue;
+                        int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index),S_vr=sym_opevox(vr,sym_index);
+                        if (label_visited[S_i-1][Nvor*(S_j-1)+S_vr]) continue;
+                        if (script[S_j-1][S_vr]==N*Nvor) continue;
+                        int matele_Sr = script[S_j-1][S_vr]+1;
                         int Iscon = Isconj(sym_index);
                         std::complex<double> Zivaluesym =(Iscon)?(std::conj(Zivalue)):(Zivalue);
-                        Zivaluesym = Zivaluesym * sym_phase(get_pssign(PST_Zi[psl], 0), get_pssign(PST_t[psr], 0), sym_index, holespin);
-                        irowZi.push_back(S_i * (int)PST_Zi.size() + psl); icolZi.push_back(S_j * pssize + psr);
+                        Zivaluesym = Zivaluesym * sym_phase(get_pssign(PST_Zi[psl], 0), get_pssign(PST_t[0], 0), sym_index, holespin);
+                        irowZi.push_back(S_i * (int)PST_Zi.size() + psl); icolZi.push_back(matele_Sr);
                         valZi.push_back(Zivaluesym);
-                        label_visited[S_i-1][S_j-1] = 1;                        
+                        label_visited[S_i-1][Nvor*(S_j-1)+S_vr] = 1;                        
                     }
                 }
-                std::cout<<"finishZi"<<i<<std::endl;
+                std::cout<<"finishZi"<<i<<"_"<<vr<<std::endl;
             }
         } 
         }
@@ -519,19 +531,19 @@ class Measure
     void Measure::measurenh()
     {
         auto N = Nx * Ny;
+        int Nvor =(Nx - 1)* (Ny - 1);
         int sym_num = (Nx == Ny)? (7):(3);
         std::vector<int>  irownh, icolnh , inumhole;
         std::vector<std::complex<double>>  valnh;
         if (Ifsym==0) sym_num = 0 ;
         //sym_num = 0;
-        for (int psl = 0; psl < pssize; psl++){
-        for (int psr = 0 ;psr < pssize; psr++){
-
-            std::vector<std::vector<std::vector<bool>>> label_visited(N,std::vector<std::vector<bool>>(N,std::vector<bool>(N)));
-            for (int j = 0; j < N;j++)
-                for(int i = 0; i < N; i++)
-                    for(int k = 0; k < N; k++)
-                        label_visited[i][j][k] = 0;
+        std::vector<std::vector<std::vector<bool>>> label_visited(N*Nvor,std::vector<std::vector<bool>>(N*Nvor,std::vector<bool>(N)));
+        for (int j = 0; j < N*Nvor;j++)
+            for(int i = 0; i < N*Nvor; i++)
+                for(int k = 0; k < N; k++)
+                    label_visited[i][j][k] = 0;
+        for (int vl = 0; vl < Nvor; vl++){
+        for (int vr = 0; vr < Nvor; vr++){
             for (int h = 1 ;h <= N ;h++)
             {
                 auto nhole_h = (-1)*op(sitesnew,"Ntot",h);
@@ -541,32 +553,36 @@ class Measure
             {
                 for (int j = i; j <= N; j++)
                 {   
-                    if ((label_visited[i-1][j-1][h-1])||(label_visited[j-1][i-1][h-1])) continue;
-                    MPS nhstate = ctilde_array_psl[(j-1)*pssize+psr];
+                    if ((label_visited[Nvor*(i-1)+vl][Nvor*(j-1)+vr][h-1])||(label_visited[Nvor*(j-1)+vr][Nvor*(i-1)+vl][h-1])) continue;
+                    if ((script[i-1][vl]==N*Nvor)||(script[j-1][vr]==N*Nvor)) continue;
+                    int matele_r = script[j-1][vr]+1; int matele_l = script[i-1][vl]+1;
+                    MPS nhstate = ctilde_array_psl[matele_r-1];
                     auto newstate = nhole_h * nhstate(h);
                     newstate.noPrime();
                     nhstate.set(h,newstate);
-                    std::complex<double> nhvalue = innerC(ctilde_array_psl[(i-1)*pssize+psl],nhstate);
+                    std::complex<double> nhvalue = innerC(ctilde_array_psl[matele_l-1],nhstate);
                     if(std::abs(nhvalue)<1e-15) nhvalue=0;    
                     for (int sym_index = 0; sym_index < sym_num + 1; sym_index++){
-                        int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index),S_h=sym_ope(h,sym_index);
-                        if ((label_visited[S_i-1][S_j-1][S_h-1])||(label_visited[S_j-1][S_i-1][S_h-1])) continue;
+                        int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index),S_h=sym_ope(h,sym_index),S_vl=sym_opevox(vl,sym_index),S_vr=sym_opevox(vr,sym_index);
+                        if ((label_visited[Nvor*(S_i-1)+S_vl][Nvor*(S_j-1)+S_vr][S_h-1])||(label_visited[Nvor*(S_j-1)+S_vr][Nvor*(S_i-1)+S_vl][S_h-1])) continue;
+                        if ((script[S_i-1][S_vl]==N*Nvor)||(script[S_j-1][S_vr]==N*Nvor)) continue;
+                        int matele_Sr = script[S_j-1][S_vr]+1; int matele_Sl = script[S_i-1][S_vl]+1;
                         int Iscon = Isconj(sym_index);
                         std::complex<double> nhvaluesym =(Iscon)?(std::conj(nhvalue)):(nhvalue);
-                        nhvaluesym = nhvaluesym * sym_phase(get_pssign(PST_t[psl], 0), get_pssign(PST_t[psr], 0), sym_index, holespin);
-                        irownh.push_back(S_i * pssize + psl); icolnh.push_back(S_j * pssize + psr); inumhole.push_back(S_h);
+                        nhvaluesym = nhvaluesym * sym_phase(get_pssign(PST_t[0], 0), get_pssign(PST_t[0], 0), sym_index, holespin);
+                        irownh.push_back(matele_Sl); icolnh.push_back(matele_Sr); inumhole.push_back(S_h);
                         if(S_i == S_j) valnh.push_back(std::real(nhvaluesym));
                         else
                         {
                             valnh.push_back(nhvaluesym);
-                            irownh.push_back(S_j * pssize + psr); icolnh.push_back(S_i * pssize + psl); inumhole.push_back(S_h);
+                            irownh.push_back(matele_Sr); icolnh.push_back(matele_Sl); inumhole.push_back(S_h);
                             valnh.push_back(std::conj(nhvaluesym));
                         }
-                        label_visited[S_i-1][S_j-1][S_h-1] = 1;label_visited[S_j-1][S_i-1][S_h-1] = 1;                       
+                        label_visited[Nvor*(S_i-1)+S_vl][Nvor*(S_j-1)+S_vr][S_h-1] = 1;label_visited[Nvor*(S_j-1)+S_vr][Nvor*(S_i-1)+S_vl][S_h-1] = 1;                       
                     }
                 }
             }
-            std::cout<<"finishnh"<<h<<std::endl;
+            std::cout<<"finishnh"<<h<<"_"<<vl<<"_"<<vr<<"_"<<std::endl;
             }
         } 
         }
