@@ -22,7 +22,7 @@
 
   mkdir ${file}
   cp sr_${hole} ${file}
-  cp 1h_Parameter.txt ${file}
+  cp ${hole}_Parameter.txt ${file}
   if [ ${ifphi0} == 1 ]
   then
     cp ./wavef/lx${lx}ly${ly}_${dim}dim_${holeexist}/psi_file ${file}

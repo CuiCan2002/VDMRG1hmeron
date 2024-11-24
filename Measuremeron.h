@@ -15,14 +15,15 @@ class Measure
 
     double t,J;
     int Nx,Ny;
-    int holespin,holenum,sigmatj;//sigmatj=-1: sigma cdot t-J model
+    int holespin,pairsize,holenum,sigmatj;//sigmatj=-1: sigma cdot t-J model
     std::vector<std::string> PST_t;
     int pssize;
     int Ifbasis,Ifsym;
     int IfHt,IfHJ,IfA, IfZi, Ifnh;
     //std::vector<int> irowHt, icolHt, irowHJ, icolHJ, irowA, icolA , irowZi , icolZi;
     //std::vector<std::complex<double>> valHt,valHJ, valA, valZi;
-    std::vector<double> theta_ij;
+    std::vector<std::vector<int>> script;
+    std::vector<double> theta_ij, theta_hv;
     std::vector<itensor::MPS> ctilde_array_psl;
     MPS phi0;
     tJ sitesnew; //the sites of phi0 with QN
@@ -30,11 +31,12 @@ class Measure
 
     public:
     
-    Measure(double t_,double J_,int Nx_, int Ny_, int holespin_,int holenum_,int sigmatj_,std::vector<std::string> PST_t_,int pssize_,int Ifbasis_,int Ifsym_,int IfHt_,int IfHJ_, int IfA_, int IfZi_,int Ifnh_)
-      : t(t_), J(J_),Nx(Nx_), Ny(Ny_), holespin(holespin_), holenum(holenum_),sigmatj(sigmatj_),PST_t(PST_t_),pssize(pssize_),
+    Measure(double t_,double J_,int Nx_, int Ny_, int holespin_,int pairsize_,int holenum_,int sigmatj_,std::vector<std::string> PST_t_,int pssize_,int Ifbasis_,int Ifsym_,int IfHt_,int IfHJ_, int IfA_, int IfZi_,int Ifnh_)
+      : t(t_), J(J_),Nx(Nx_), Ny(Ny_), holespin(holespin_),pairsize(pairsize_), holenum(holenum_),sigmatj(sigmatj_),PST_t(PST_t_),pssize(pssize_),
       Ifbasis(Ifbasis_),Ifsym(Ifsym_),IfHt(IfHt_),IfHJ(IfHJ_),IfA(IfA_), IfZi(IfZi_), Ifnh(Ifnh_)
         {  
             generate_theta();
+            generate_thetahv();
             generate_lattice();
             if(Ifbasis==1) load_basis();
             else generate_basis();
@@ -42,12 +44,16 @@ class Measure
         }
 
     void generate_theta();
+
+    void generate_thetahv();
     
     double get_theta(const int & h, const int & l);
 
+    double get_thetahv(const int & v, const int & l);
+
     int get_pssign(std::string pstt, unsigned i);
 
-    void ctilde(int site_i, int pssign, const itensor::MPS& phi, itensor::MPS& psi);
+    void ctilde(int site_i, int site_v, int pssign, const itensor::MPS& phi, itensor::MPS& psi);
 
     void generate_basis();
 
@@ -67,7 +73,9 @@ class Measure
 
     void measurenh();
 
-    unsigned sym_ope(unsigned h, unsigned sym_index);
+    int sym_ope(int h, int sym_index);
+
+    int sym_opevox(int v, int sym_index);
 
     bool Isconj(unsigned sym_index);
 
@@ -95,10 +103,28 @@ class Measure
         }
     }
 
+    void Measure::generate_thetahv()
+    {
+        if(theta_hv.size() == 0){ 
+            for(int iy = 0; iy < 2 * Ny - 2; iy++){
+                for(int ix = 0; ix < 2 * Nx - 2; ix++){
+                    double dx = (double)ix + 0.5 - (double)(Nx - 1), dy =  ((double)iy + 0.5 - (double)(Ny - 1));
+                    theta_hv.push_back(std::atan2(dy, dx));
+                }
+            }
+        }
+    }
+
     double Measure::get_theta(const int & h, const int & l){
         int dy = (h - 1)% Ny - (l - 1)% Ny;
         int dx =  (h - 1)/Ny - (l - 1)/ Ny;
         return theta_ij[(2*Nx - 1)*(dy + (Ny - 1))+ dx + Nx - 1]; //calculate dh- dl;
+    }
+
+    double Measure::get_thetahv(const int & v, const int & l){
+        int dy = (v)/(Nx - 1)  - (l - 1)% Ny;
+        int dx = (v)%(Nx - 1)  - (l - 1)/ Ny;
+        return theta_ij[(2*Nx - 2)*(dy + (Ny - 1))+ dx + Nx - 1]; //calculate dv- dl;
     } 
 
     int Measure::get_pssign(std::string pstt, unsigned i){
@@ -112,24 +138,35 @@ class Measure
             return 0;
     }
 
-    void Measure::ctilde(int site_i, int pssign, const itensor::MPS& phi, itensor::MPS& psi) {
-        auto N = Nx * Ny;
+    void Measure::ctilde(int site_i, int site_v, int pssign, const itensor::MPS& phi, itensor::MPS& psi) {
+        auto N = Nx * Ny; auto Nvor = (Nx - 1)* (Ny - 1);
         auto lattice = squareLattice(Nx,Ny);
         psi = phi;
         
         if(pssign != 0){
-        for(int j = 1; j <= N; j++)
-        {
-            if(j==site_i) continue;
-            psi.position(j);
-            double theta = 0.0;
-            theta = pssign * get_theta(site_i, j);
-            auto psop = std::complex<double>(std::cos(theta) - 1, std::sin(theta))*op(sitesold,"Ndn",j);
-            psop += op(sitesold,"Id",j);
-            auto newpsi = psop * psi(j);
-            newpsi.noPrime();
-            psi.set(j,newpsi);
-        }
+            for(int j = 1; j <= N; j++)
+            {
+                psi.position(j);
+                double theta = 0.0;
+                theta = (-1)*pssign * get_thetahv(site_v,j);
+                auto psop = std::complex<double>(std::cos(theta) - 1, std::sin(theta))*op(sitesold,"Ndn",j);
+                psop += op(sitesold,"Id",j);
+                auto newpsi = psop * psi(j);
+                newpsi.noPrime();
+                psi.set(j,newpsi);    
+            }
+            for(int j = 1; j <= N; j++)
+            {
+                if(j==site_i) continue;
+                psi.position(j);
+                double theta = 0.0;
+                theta = pssign * get_theta(site_i, j);
+                auto psop = std::complex<double>(std::cos(theta) - 1, std::sin(theta))*op(sitesold,"Ndn",j);
+                psop += op(sitesold,"Id",j);
+                auto newpsi = psop * psi(j);
+                newpsi.noPrime();
+                psi.set(j,newpsi);    
+            }
         }
         psi = removeQNs(psi);
         psi.position(site_i);
@@ -161,12 +198,14 @@ class Measure
         readFromFile("psi_file",phi0temp);
         phi0 = phi0temp;
         int N = Nx * Ny;
+        int Nvor = (Nx - 1)* (Ny -1);
         for (int i = 1; i <= N ; i++)
         {
-            for (int psl = 0; psl < pssize; psl ++)
+            for (int vr = 0; vr < Nvor; vr ++)
             {
+            if(script[i-1][vr]==N*Nvor) continue;
             MPS psil(sitesold);
-            ctilde(i,get_pssign(PST_t[psl],0),phi0,psil);
+            ctilde(i,vr,get_pssign(PST_t[0],0),phi0,psil);
             ctilde_array_psl.push_back(psil);
             }
         }
@@ -194,33 +233,46 @@ class Measure
     void Measure::generate_lattice()
     {
         int N = Nx * Ny;
-        std::vector<int> script;
+        int Nvor = (Nx - 1)* (Ny - 1);
         script.resize(N);
-        std::vector<int> index;
-        index.resize(N);
-        for (int i=0; i< N; i++) script[i]= N;
-        int num = 0;
-        for (int i=0; i < N; i++)
-        {
-            int iy = i%Ny, ix = i/Ny;
-            script[i] = num;
-            index.push_back(i);
-            num++;
+        for (int k1 = 0; k1 < N; k1++){
+            script[k1].resize(Nvor);
+            for (int k2 = 0; k2 < Nvor; k2++)
+                script[k1][k2] = N*Nvor;
         }
-        int N_h = num;
-        std::cout << "hdim = " << N_h << ";" << std::endl;
+
+        std::vector<std::vector<int>> index;
+        int N_red = 0;
+        for (int h0=0; h0 < N; h0++)
+        {
+            int h0x = h0%Ny, h0y = h0/Ny;
+            for (int v0 = 0; v0 < Nvor ;v0 ++)
+            {
+                int v0x = v0%(Nx-1), v0y = v0/(Nx-1);
+                if (script[h0][v0] < N*Nvor) continue;
+                int disx = (h0x > v0x)?(h0x-v0x):(v0x+1-h0x), disy = (h0y > v0y)?(h0y-v0y):(v0y+1-h0y);
+                if ((pairsize > 0) && (disx > pairsize || disy > pairsize)) continue;
+                index.push_back(std::vector<int>{h0,v0});
+                script[h0][v0] = N_red;
+                N_red++;
+            }
+        }
+
+        std::cout << "hdim = " << N_red << ";" << std::endl;
         std::ofstream scriptfile;
         scriptfile.open("script.dat");
-        for (auto & iter:script)
-            scriptfile << iter << "\n";
-        scriptfile << std::endl;
+            for(int i = 0; i < N; i++){
+                for(int j = 0; j < Nvor - 1; j++)
+                    scriptfile << script[i][j] << "\t";
+            scriptfile << script[i][Nvor-1] << std::endl;
+        }
         scriptfile.close();
             
         std::ofstream indexfile;
         indexfile.open("index.dat");
-        for (auto & iter:index)
-            indexfile << iter << "\n";
-        indexfile << std::endl;
+        for (int k = 0; k < N_red; k++) 
+                indexfile << index[k][0]<<"\t"<< index[k][1]<<std::endl;
+            indexfile.close();
         indexfile.close();
     }
 
@@ -236,48 +288,53 @@ class Measure
     void Measure::measureAred()
     {
         auto N = Nx * Ny;
+        int Nvor =(Nx - 1)* (Ny - 1);
         int sym_num = (Nx == Ny)? (7):(3);
         if (Ifsym==0) sym_num = 0 ;
         std::vector<int>  irowA, icolA;
-        std::vector<std::complex<double>>  valA;      
-        for (int psr = 0; psr < pssize; psr++){
-            for (int psl = 0; psl < pssize; psl++){
-
-                std::vector<std::vector<bool>> label_visited(N,std::vector<bool>(N));
-                for (int j = 0; j < N;j++)
-                for(int i = 0; i < N; i++)
-                    label_visited[i][j] = 0;
+        std::vector<std::complex<double>>  valA;
+        std::vector<std::vector<bool>> label_visited(N*Nvor,std::vector<bool>(N*Nvor));
+        for (int j = 0; j < N*Nvor;j++)
+        for(int i = 0; i < N*Nvor; i++)
+            label_visited[i][j] = 0;      
+        for (int vr = 0; vr < Nvor; vr++){
+            for (int vl = 0; vl < Nvor; vl++){
 
                 for (int i = 1; i <= N; i++){
                     for (int j = i; j <= N; j++)
                     {
-                        if ((label_visited[i-1][j-1])||(label_visited[j-1][i-1])) continue;
-                        std::complex<double> Avalue = innerC(ctilde_array_psl[(i-1)*pssize+psl],ctilde_array_psl[(j-1)*pssize+psr]);
+                        if ((label_visited[Nvor*(i-1)+vl][Nvor*(j-1)+vr])||(label_visited[Nvor*(j-1)+vr][Nvor*(i-1)+vl])) continue;
+                        if ((script[i-1][vl]==N*Nvor)&&(script[j-1][vr]==N*Nvor)) continue;
+                        int matele_r = script[j-1][vr]+1; int matele_l = script[i-1][vl]+1;
+                        std::complex<double> Avalue = innerC(ctilde_array_psl[matele_l-1],ctilde_array_psl[matele_r-1]);
                         if(std::abs(Avalue)<1e-15) Avalue=0;
                         for (int sym_index = 0; sym_index < sym_num + 1; sym_index++){
-                            int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index);
-                            if ((label_visited[S_i-1][S_j-1])||(label_visited[S_j-1][S_i-1])) continue;
+                            int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index),S_vl=sym_opevox(vl,sym_index),S_vr=sym_opevox(vr,sym_index);
+                            if ((label_visited[Nvor*(S_i-1)+vl][Nvor*(S_j-1)+vr])||(label_visited[Nvor*(S_j-1)+vr][Nvor*(S_i-1)+vl])) continue;
+                            if ((script[S_i-1][S_vl]==N*Nvor)&&(script[S_j-1][S_vr]==N*Nvor)) continue;
                             int Iscon = Isconj(sym_index);
-                            if(S_i==S_j)
+                            int matele_Sr = script[S_j-1][S_vr]+1; int matele_Sl = script[S_i-1][S_vl]+1;
+                            if((S_i==S_j)&&(S_vr==S_vl))
                             {
-                                irowA.push_back(S_i * pssize + psl); icolA.push_back(S_j * pssize + psr);
+                                irowA.push_back(matele_Sl); icolA.push_back(matele_Sr);
                                 valA.push_back(std::real(Avalue));
                             }
                             else
                             {
-                                irowA.push_back(S_i * pssize + psl); icolA.push_back(S_j * pssize + psr);
+                                irowA.push_back(matele_Sl); icolA.push_back(matele_Sr);
                                 std::complex<double> Avaluesym =(Iscon)?(std::conj(Avalue)):(Avalue);
-                                Avaluesym = Avaluesym * sym_phase(get_pssign(PST_t[psl], 0), get_pssign(PST_t[psr], 0), sym_index, holespin);
+                                Avaluesym = Avaluesym * sym_phase(get_pssign(PST_t[0], 0), get_pssign(PST_t[0], 0), sym_index, holespin);
                                 valA.push_back(Avaluesym);
-                                irowA.push_back(S_j * pssize + psr);icolA.push_back(S_i * pssize + psl);
+                                irowA.push_back(matele_Sr);icolA.push_back(matele_Sl);
                                 valA.push_back(std::conj(Avaluesym));
                             }
-                            label_visited[S_i-1][S_j-1] = 1;
-                            label_visited[S_j-1][S_i-1] = 1;
+                            label_visited[Nvor*(S_i-1)+vl][Nvor*(S_j-1)+vr] = 1;
+                            label_visited[Nvor*(S_j-1)+vr][Nvor*(S_i-1)+vl] = 1;
                         }
                     }
-                    std::cout<<"finishA"<<i<<std::endl;
+                    
                 }
+                std::cout<<"finishA"<<vr<<"_"<<vl<<std::endl;
             }
         }
         write_sparse_mat("A.dat", irowA, icolA, valA);
@@ -419,7 +476,7 @@ class Measure
             for (int psl = 0; psl < (int)PST_Zi.size(); psl ++)
             {
             MPS psil(sitesold);
-            ctilde(i,get_pssign(PST_Zi[psl],0),phi0,psil);
+            ctilde(i,0,get_pssign(PST_Zi[psl],0),phi0,psil);
             barec_array.push_back(psil);
             }
         }
@@ -520,7 +577,7 @@ class Measure
     }
 
     //sym_index: 0 I; 1 Px; 2 Py; 3 Parity; 4 C41; 5 C43; 6 Pxy; 7 Pyx;  Px means two points are symmetric along y axis.
-    unsigned Measure::sym_ope(unsigned h, unsigned sym_index){
+    int Measure::sym_ope(int h, int sym_index){
         static int N = Nx * Ny;
         switch(sym_index){
             case 0 :
@@ -532,18 +589,41 @@ class Measure
             case 3 :
                 return N - h + 1;
             case 4 :
-                return N - (-(unsigned)(( h - 1) /Ny) + Ny* ( ( h - 1) % Ny) + Ny) + 1; 
+                return N - (-(int)(( h - 1) /Ny) + Ny* ( ( h - 1) % Ny) + Ny) + 1; 
             case 5 :
-                return -(unsigned)(( h - 1) /Ny) + Ny* ( ( h - 1) % Ny) + Ny;
+                return -(int)(( h - 1) /Ny) + Ny* ( ( h - 1) % Ny) + Ny;
             case 6 :
-                return Ny * ((h - 1)% Ny) + (unsigned)(( h - 1) /Ny) + 1;
+                return Ny * ((h - 1)% Ny) + (int)(( h - 1) /Ny) + 1;
             case 7 :
-                return N - (Ny * ((h - 1)% Ny) + (unsigned)(( h - 1) /Ny)  ) ;
+                return N - (Ny * ((h - 1)% Ny) + (int)(( h - 1) /Ny)  ) ;
             default :
                 return h;
         }
     }
 
+    int Measure::sym_opevox(int v, int sym_index){
+        static int lxv = Nx - 1, lyv = Ny - 1, Nv = lxv*lyv;
+        switch(sym_index){
+            case 0 :
+                return v;
+            case 1 :
+                return v + lxv - 2 * (v % lxv) - 1;
+            case 2 :
+                return Nv - v + 2 * (v % lxv) - lxv;
+            case 3 :
+                return Nv - v - 1;
+            case 4 :
+                return lxv * (1 + v % lxv) - 1 - v / lxv;
+            case 5 :
+                return Nv + v / lxv - lxv * (1 + v % lxv);
+            case 6 :
+                return v / lxv + (v % lxv) * lxv;
+            case 7 :
+                return Nv - 1 - v / lxv - (v % lxv) * lxv;
+            default :
+                return v;
+        }
+    }
 
     bool Measure::Isconj(unsigned sym_index){
         switch(sym_index){
@@ -574,6 +654,7 @@ class Measure
         static const double pi = 3.141592653589793 ;
         double theta;
         int psl = m, psr= n;
+        int psr2 = -psr, psl2 = -psl;
         int dnspinnum;
         if((hs==0)&&(holenum%2==1)) dnspinnum=(holenum+1)/2;
         else dnspinnum=holenum/2;
@@ -582,25 +663,25 @@ class Measure
                 theta = 0;
                 break;
             case 1 :
-                theta = (psr - psl) * pi * (N / 2 - hs -dnspinnum) ;
+                theta = (psr - psl) * pi * (N / 2 - hs -dnspinnum) + (psr2 - psl2) * pi * N / 2;
                 break;
             case 2 :
                 theta = 0;
                 break;
             case 3 :
-                theta = - (psr - psl) * pi * (N / 2 - hs -dnspinnum) ;
+                theta = - (psr - psl) * pi * (N / 2 - hs -dnspinnum) - (psr2 - psl2) * pi * N / 2 ;
                 break;
             case 4 :
-                theta = (psr - psl) * pi / 2 * (N / 2 - hs -dnspinnum) ;
+                theta = (psr - psl) * pi / 2 * (N / 2 - hs -dnspinnum) + (psr2 - psl2) * pi * N / 4;
                 break;
             case 5 :
-                theta = - (psr - psl) * pi / 2 * (N / 2 - hs -dnspinnum) ;
+                theta = - (psr - psl) * pi / 2 * (N / 2 - hs -dnspinnum) - (psr2 - psl2) * pi * N / 4;
                 break;
             case 6 :
-                theta = (psr- psl) * (N / 2 - hs -dnspinnum) * pi / 2 ;
+                theta = (psr- psl) * (N / 2 - hs -dnspinnum) * pi / 2 + (psr2 - psl2) * N * pi / 4;
                 break;
             case 7 :
-                theta = - (psr- psl) * (N / 2 - hs -dnspinnum) * pi / 2 ;
+                theta = - (psr- psl) * (N / 2 - hs -dnspinnum) * pi / 2 - (psr2 - psl2) * N * pi / 4;
                 break;
             default :
                 theta = 0;
