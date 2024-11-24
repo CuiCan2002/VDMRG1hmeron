@@ -124,7 +124,7 @@ class Measure
     double Measure::get_thetahv(const int & v, const int & l){
         int dy = (v)/(Nx - 1)  - (l - 1)% Ny;
         int dx = (v)%(Nx - 1)  - (l - 1)/ Ny;
-        return theta_ij[(2*Nx - 2)*(dy + (Ny - 1))+ dx + Nx - 1]; //calculate dv- dl;
+        return theta_hv[(2*Nx - 2)*(dy + (Ny - 1))+ dx + Nx - 1]; //calculate dv- dl;
     } 
 
     int Measure::get_pssign(std::string pstt, unsigned i){
@@ -149,6 +149,7 @@ class Measure
                 psi.position(j);
                 double theta = 0.0;
                 theta = (-1)*pssign * get_thetahv(site_v,j);
+                if((site_i==1)&&(site_v==1)) std::cout<<j<<"theta is "<<theta<<std::endl;
                 auto psop = std::complex<double>(std::cos(theta) - 1, std::sin(theta))*op(sitesold,"Ndn",j);
                 psop += op(sitesold,"Id",j);
                 auto newpsi = psop * psi(j);
@@ -203,10 +204,10 @@ class Measure
         {
             for (int vr = 0; vr < Nvor; vr ++)
             {
-            if(script[i-1][vr]==N*Nvor) continue;
-            MPS psil(sitesold);
-            ctilde(i,vr,get_pssign(PST_t[0],0),phi0,psil);
-            ctilde_array_psl.push_back(psil);
+                if(script[i-1][vr]==N*Nvor) continue;
+                MPS psil(sitesold);
+                ctilde(i,vr,get_pssign(PST_t[0],0),phi0,psil);
+                ctilde_array_psl.push_back(psil);
             }
         }
     }
@@ -245,7 +246,7 @@ class Measure
         int N_red = 0;
         for (int h0=0; h0 < N; h0++)
         {
-            int h0x = h0%Ny, h0y = h0/Ny;
+            int h0x = h0/Ny, h0y = h0%Ny;
             for (int v0 = 0; v0 < Nvor ;v0 ++)
             {
                 int v0x = v0%(Nx-1), v0y = v0/(Nx-1);
@@ -304,14 +305,15 @@ class Measure
                     for (int j = i; j <= N; j++)
                     {
                         if ((label_visited[Nvor*(i-1)+vl][Nvor*(j-1)+vr])||(label_visited[Nvor*(j-1)+vr][Nvor*(i-1)+vl])) continue;
-                        if ((script[i-1][vl]==N*Nvor)&&(script[j-1][vr]==N*Nvor)) continue;
+                        if ((script[i-1][vl]==N*Nvor)||(script[j-1][vr]==N*Nvor)) continue;
                         int matele_r = script[j-1][vr]+1; int matele_l = script[i-1][vl]+1;
+                        //std::cout<<matele_l<<"and"<<matele_r<<"with"<<vl<<"and"<<vr<<std::endl;
                         std::complex<double> Avalue = innerC(ctilde_array_psl[matele_l-1],ctilde_array_psl[matele_r-1]);
                         if(std::abs(Avalue)<1e-15) Avalue=0;
                         for (int sym_index = 0; sym_index < sym_num + 1; sym_index++){
                             int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index),S_vl=sym_opevox(vl,sym_index),S_vr=sym_opevox(vr,sym_index);
-                            if ((label_visited[Nvor*(S_i-1)+vl][Nvor*(S_j-1)+vr])||(label_visited[Nvor*(S_j-1)+vr][Nvor*(S_i-1)+vl])) continue;
-                            if ((script[S_i-1][S_vl]==N*Nvor)&&(script[S_j-1][S_vr]==N*Nvor)) continue;
+                            if ((label_visited[Nvor*(S_i-1)+S_vl][Nvor*(S_j-1)+S_vr])||(label_visited[Nvor*(S_j-1)+S_vr][Nvor*(S_i-1)+S_vl])) continue;
+                            if ((script[S_i-1][S_vl]==N*Nvor)||(script[S_j-1][S_vr]==N*Nvor)) continue;
                             int Iscon = Isconj(sym_index);
                             int matele_Sr = script[S_j-1][S_vr]+1; int matele_Sl = script[S_i-1][S_vl]+1;
                             if((S_i==S_j)&&(S_vr==S_vl))
@@ -328,8 +330,8 @@ class Measure
                                 irowA.push_back(matele_Sr);icolA.push_back(matele_Sl);
                                 valA.push_back(std::conj(Avaluesym));
                             }
-                            label_visited[Nvor*(S_i-1)+vl][Nvor*(S_j-1)+vr] = 1;
-                            label_visited[Nvor*(S_j-1)+vr][Nvor*(S_i-1)+vl] = 1;
+                            label_visited[Nvor*(S_i-1)+S_vl][Nvor*(S_j-1)+S_vr] = 1;
+                            label_visited[Nvor*(S_j-1)+S_vr][Nvor*(S_i-1)+S_vl] = 1;
                         }
                     }
                     
