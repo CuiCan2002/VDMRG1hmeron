@@ -6,12 +6,12 @@
 
   ntasks=32
   mpi=mpi
-  lx=4
-  ly=4
+  lx=6
+  ly=6
   hole=1hmeron
   holeexist=0h
   ifphi0=1
-  dim=200
+  dim=350
   if [ ${mpi} == mpi ]
   then
     file=mpi_square_${lx}_${ly}_${hole}_${dim}dim_${holeexist}holeexist_$(date '+%y%m%d')_$$

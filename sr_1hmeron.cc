@@ -18,7 +18,7 @@ main(int argc, char* argv[])
     auto N = Nx * Ny;
     int Ifphi0 = input.getInt("Ifphi0"); int holenum = input.getInt("holenum");
     int sweepnum = input.getInt("sweepnum"); int sweepmaxdim = input.getInt("sweepmaxdim"); auto sweepcutoff = input.getReal("sweepcutoff",1E-16);//sweepcutoff = 1E-16;
-    int Ifbasis = input.getInt("Ifbasis"); int Ifmeasure = input.getInt("Ifmeasure");
+    int Ifbasis = input.getInt("Ifbasis"); int Ifmeasure = input.getInt("Ifmeasure"); int Ifexc = input.getInt("Ifexc"); 
     int holespin = input.getInt("holespin");int measurenum = input.getInt("measurenum");int pairsize = input.getInt("pairsize"); int sigmatj = input.getInt("sigmatj");
     int Phasestring = input.getInt("Phasestring");
     int Ifsym = input.getInt("Ifsym"); int IfHt = input.getInt("IfHt"); int IfHJ = input.getInt("IfHJ"); int IfA = input.getInt("IfA");
@@ -145,7 +145,7 @@ main(int argc, char* argv[])
     if (Phasestring==1) PST_t.push_back("+");
     if (Phasestring==-1) PST_t.push_back("-");
     if (Phasestring==0) PST_t.push_back("0");
-    Measure measure_halffilling(t,J,Nx,Ny,holespin,pairsize,holenum,sigmatj,PST_t,PST_t.size(),Ifbasis,Ifsym,IfHt,IfHJ,IfA,IfZi,Ifnh);
+    Measure measure_halffilling(t,J,Nx,Ny,Ifexc,holespin,pairsize,holenum,sigmatj,PST_t,PST_t.size(),Ifbasis,Ifsym,IfHt,IfHJ,IfA,IfZi,Ifnh);
     std::time(&timegenerate);
     std::time_t elapsedgenerate = timegenerate - start_time;
     std::printf("\ntimegenerate = %lds",elapsedgenerate);

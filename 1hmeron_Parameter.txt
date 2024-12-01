@@ -1,7 +1,7 @@
 input
 {
-Nx = 4
-Ny = 4
+Nx = 6
+Ny = 6
 t  = 3.0
 J  = 1.0
 
@@ -12,18 +12,19 @@ sweepcutoff = 1E-16
 
 Ifbasis = 0
 Ifmeasure = 1
+Ifexc = 0
 holespin = 0
 holenum = 0
-pairsize = 0
+pairsize = 3
 measurenum = 200
 sigmatj = 1
 Phasestring = 1
-Ifsym = 0
+Ifsym = 1
 IfHt = 1
 IfHJ = 1
 IfZi = 1
-Ifnh =1
-IfA = 1
+Ifnh =0
+IfA = 0
 
 
 }

@@ -15,6 +15,7 @@ class Measure
 
     double t,J;
     int Nx,Ny;
+    int Ifexc;
     int holespin,pairsize,holenum,sigmatj;//sigmatj=-1: sigma cdot t-J model
     std::vector<std::string> PST_t;
     int pssize;
@@ -31,8 +32,8 @@ class Measure
 
     public:
     
-    Measure(double t_,double J_,int Nx_, int Ny_, int holespin_,int pairsize_,int holenum_,int sigmatj_,std::vector<std::string> PST_t_,int pssize_,int Ifbasis_,int Ifsym_,int IfHt_,int IfHJ_, int IfA_, int IfZi_,int Ifnh_)
-      : t(t_), J(J_),Nx(Nx_), Ny(Ny_), holespin(holespin_),pairsize(pairsize_), holenum(holenum_),sigmatj(sigmatj_),PST_t(PST_t_),pssize(pssize_),
+    Measure(double t_,double J_,int Nx_, int Ny_, int Ifexc_, int holespin_,int pairsize_,int holenum_,int sigmatj_,std::vector<std::string> PST_t_,int pssize_,int Ifbasis_,int Ifsym_,int IfHt_,int IfHJ_, int IfA_, int IfZi_,int Ifnh_)
+      : t(t_), J(J_),Nx(Nx_), Ny(Ny_), Ifexc(Ifexc_),holespin(holespin_),pairsize(pairsize_), holenum(holenum_),sigmatj(sigmatj_),PST_t(PST_t_),pssize(pssize_),
       Ifbasis(Ifbasis_),Ifsym(Ifsym_),IfHt(IfHt_),IfHJ(IfHJ_),IfA(IfA_), IfZi(IfZi_), Ifnh(Ifnh_)
         {  
             generate_theta();
@@ -149,7 +150,7 @@ class Measure
                 psi.position(j);
                 double theta = 0.0;
                 theta = (-1)*pssign * get_thetahv(site_v,j);
-                if((site_i==1)&&(site_v==1)) std::cout<<j<<"theta is "<<theta<<std::endl;
+                //if((site_i==1)&&(site_v==1)) std::cout<<j<<"theta is "<<theta<<std::endl;
                 auto psop = std::complex<double>(std::cos(theta) - 1, std::sin(theta))*op(sitesold,"Ndn",j);
                 psop += op(sitesold,"Id",j);
                 auto newpsi = psop * psi(j);
@@ -304,6 +305,7 @@ class Measure
                 for (int i = 1; i <= N; i++){
                     for (int j = i; j <= N; j++)
                     {
+                        if ((Ifexc==0)&&(i!=j)) continue; 
                         if ((label_visited[Nvor*(i-1)+vl][Nvor*(j-1)+vr])||(label_visited[Nvor*(j-1)+vr][Nvor*(i-1)+vl])) continue;
                         if ((script[i-1][vl]==N*Nvor)||(script[j-1][vr]==N*Nvor)) continue;
                         int matele_r = script[j-1][vr]+1; int matele_l = script[i-1][vl]+1;
@@ -370,10 +372,59 @@ class Measure
                 for (int i = 1; i <= N; i++){
                     for (int j = i; j <= N; j++)
                     {
+                        int xi = (i-1)/Ny, yi=(i-1)%Ny, xj=(j-1)/Ny, yj=(j-1)%Ny;
+                        if ((Ifexc==0)&&(std::abs(xi-xj)+std::abs(yi-yj)!=1)) continue;
                         if ((label_visited[Nvor*(i-1)+vl][Nvor*(j-1)+vr])||(label_visited[Nvor*(j-1)+vr][Nvor*(i-1)+vl])) continue;
                         if ((script[i-1][vl]==N*Nvor)||(script[j-1][vr]==N*Nvor)) continue;
                         int matele_r = script[j-1][vr]+1; int matele_l = script[i-1][vl]+1;
-                        std::complex<double> Htvalue = innerC(ctilde_array_psl[matele_l-1],Ht,ctilde_array_psl[matele_r-1]);
+                        std::complex<double> Htvalue; 
+                        if (Ifexc==0){
+                            auto phidag = dag(ctilde_array_psl[matele_l-1]);
+                            auto psi = ctilde_array_psl[matele_r-1];
+                            auto Ajdagup = op(sitesnew,"Adagup",j);
+                            auto Aiup = (+t)*op(sitesnew,"Aup",i);
+                            auto Ajdagdn = op(sitesnew,"Adagdn",j);
+                            auto Aidn = (sigmatj*t)*op(sitesnew,"Adn",i);
+                            auto Mup = psi(1)*phidag(1);
+                            auto Mdn = psi(1)*phidag(1);
+                            //std::cout<<"success1"<<std::endl;
+                            if(i == 1)
+                            {
+                                Mup = op(sitesnew,"F",1)* psi(1); Mup.noPrime(); Mup *= Aiup; Mup.noPrime(); Mup*= phidag(1);
+                                Mdn = Aidn * psi(1); Mdn.noPrime(); Mdn*= phidag(1);
+                            }
+                            //std::cout<<"success2"<<std::endl;
+                            for (int k = 2; k <= N; k++)
+                            {
+                                Mup*=psi(k);
+                                Mdn*=psi(k);
+                                if(k==i) {
+                                    Mup *= op(sitesnew,"F",k); Mup.noPrime(); Mup *= Aiup; Mup.noPrime(); Mup*= phidag(k);
+                                    Mdn *= Aidn; Mdn.noPrime(); Mdn*= phidag(k);
+                                }
+                                else if((k>i)&&(k<j))
+                                {
+                                    Mup *= op(sitesnew,"F",k); Mup.noPrime(); Mup*= phidag(k);
+                                    Mdn *= op(sitesnew,"F",k); Mdn.noPrime(); Mdn*= phidag(k); 
+                                    //std::cout<<k<<"success"<<std::endl;
+                                }
+                                else if(k==j) {
+                                    Mup *= Ajdagup; Mup.noPrime(); Mup*= phidag(k);
+                                    Mdn *= Ajdagdn; Mdn.noPrime(); Mdn *= op(sitesnew,"F",k); Mdn.noPrime(); Mdn*= phidag(k);
+                                    //std::cout<<k<<"success"<<std::endl;
+                                }
+                                else
+                                {
+                                    Mup*= phidag(k);
+                                    Mdn*= phidag(k);
+                                    //std::cout<<k<<"success"<<std::endl;
+                                }
+                            }
+                            
+                            Htvalue = eltC(Mup) +eltC(Mdn); 
+                        }
+                        else
+                        Htvalue = innerC(ctilde_array_psl[matele_l-1],Ht,ctilde_array_psl[matele_r-1]);
                         if(std::abs(Htvalue)<1e-15) Htvalue=0;
                         for (int sym_index = 0; sym_index < sym_num + 1; sym_index++){
                             int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index),S_vl=sym_opevox(vl,sym_index),S_vr=sym_opevox(vr,sym_index);
@@ -424,6 +475,7 @@ class Measure
             ampo +=-0.25*J,"Ntot",bnd.s1,"Ntot",bnd.s2;
         }
         auto HJ = toMPO(ampo);
+        //auto HJ = op(sitesnew,"Sz",1);
         std::vector<std::vector<bool>> label_visited(N*Nvor,std::vector<bool>(N*Nvor));
         for (int j = 0; j < N*Nvor;j++)
         for(int i = 0; i < N*Nvor; i++)
@@ -434,6 +486,7 @@ class Measure
                 for (int i = 1; i <= N; i++){
                     for (int j = i; j <= N; j++)
                     {
+                        if ((Ifexc==0)&&(i!=j)) continue;
                         if ((label_visited[Nvor*(i-1)+vl][Nvor*(j-1)+vr])||(label_visited[Nvor*(j-1)+vr][Nvor*(i-1)+vl])) continue;
                         if ((script[i-1][vl]==N*Nvor)||(script[j-1][vr]==N*Nvor)) continue;
                         int matele_r = script[j-1][vr]+1; int matele_l = script[i-1][vl]+1;
@@ -503,6 +556,7 @@ class Measure
             {   
                 for (int j = 1; j <= N; j++)
                 {   
+                    if ((Ifexc==0)&&(i!=j)) continue;
                     if (label_visited[i-1][Nvor*(j-1)+vr]) continue;
                         if (script[j-1][vr]==N*Nvor) continue;
                         int matele_r = script[j-1][vr]+1;
@@ -553,6 +607,7 @@ class Measure
             {
                 for (int j = i; j <= N; j++)
                 {   
+                    if ((Ifexc==0)&&(i!=j)) continue;
                     if ((label_visited[Nvor*(i-1)+vl][Nvor*(j-1)+vr][h-1])||(label_visited[Nvor*(j-1)+vr][Nvor*(i-1)+vl][h-1])) continue;
                     if ((script[i-1][vl]==N*Nvor)||(script[j-1][vr]==N*Nvor)) continue;
                     int matele_r = script[j-1][vr]+1; int matele_l = script[i-1][vl]+1;
@@ -571,7 +626,7 @@ class Measure
                         std::complex<double> nhvaluesym =(Iscon)?(std::conj(nhvalue)):(nhvalue);
                         nhvaluesym = nhvaluesym * sym_phase(get_pssign(PST_t[0], 0), get_pssign(PST_t[0], 0), sym_index, holespin);
                         irownh.push_back(matele_Sl); icolnh.push_back(matele_Sr); inumhole.push_back(S_h);
-                        if(S_i == S_j) valnh.push_back(std::real(nhvaluesym));
+                        if((S_i == S_j)&&(S_vr==S_vl)) valnh.push_back(std::real(nhvaluesym));
                         else
                         {
                             valnh.push_back(nhvaluesym);
