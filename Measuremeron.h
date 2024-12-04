@@ -556,7 +556,7 @@ class Measure
             {   
                 for (int j = 1; j <= N; j++)
                 {   
-                    if ((Ifexc==0)&&(i!=j)) continue;
+                    //if ((Ifexc==0)&&(i!=j)) continue;
                     if (label_visited[i-1][Nvor*(j-1)+vr]) continue;
                         if (script[j-1][vr]==N*Nvor) continue;
                         int matele_r = script[j-1][vr]+1;
@@ -607,7 +607,7 @@ class Measure
             {
                 for (int j = i; j <= N; j++)
                 {   
-                    if ((Ifexc==0)&&(i!=j)) continue;
+                    //if ((Ifexc==0)&&(i!=j)) continue;
                     if ((label_visited[Nvor*(i-1)+vl][Nvor*(j-1)+vr][h-1])||(label_visited[Nvor*(j-1)+vr][Nvor*(i-1)+vl][h-1])) continue;
                     if ((script[i-1][vl]==N*Nvor)||(script[j-1][vr]==N*Nvor)) continue;
                     int matele_r = script[j-1][vr]+1; int matele_l = script[i-1][vl]+1;

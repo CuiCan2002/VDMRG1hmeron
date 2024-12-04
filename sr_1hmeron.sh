@@ -1,17 +1,17 @@
 #!/bin/bash
 #SBATCH --nodes=1
-#SBATCH --ntasks=32
-#SBATCH --ntasks-per-node=32
-#SBATCH --partition=norm2
+#SBATCH --ntasks=24
+#SBATCH --ntasks-per-node=24
+#SBATCH --partition=gpu1
 
-  ntasks=32
+  ntasks=24
   mpi=mpi
   lx=6
   ly=6
   hole=1hmeron
-  holeexist=0h
+  holeexist=2h
   ifphi0=1
-  dim=350
+  dim=500
   if [ ${mpi} == mpi ]
   then
     file=mpi_square_${lx}_${ly}_${hole}_${dim}dim_${holeexist}holeexist_$(date '+%y%m%d')_$$
