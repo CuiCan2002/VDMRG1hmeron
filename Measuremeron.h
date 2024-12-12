@@ -373,12 +373,12 @@ class Measure
                     for (int j = i; j <= N; j++)
                     {
                         int xi = (i-1)/Ny, yi=(i-1)%Ny, xj=(j-1)/Ny, yj=(j-1)%Ny;
-                        if ((Ifexc==0)&&(std::abs(xi-xj)+std::abs(yi-yj)!=1)) continue;
+                        if ((Ifexc==0)&&(std::abs(xi-xj)+std::abs(yi-yj)>1)) continue;
                         if ((label_visited[Nvor*(i-1)+vl][Nvor*(j-1)+vr])||(label_visited[Nvor*(j-1)+vr][Nvor*(i-1)+vl])) continue;
                         if ((script[i-1][vl]==N*Nvor)||(script[j-1][vr]==N*Nvor)) continue;
                         int matele_r = script[j-1][vr]+1; int matele_l = script[i-1][vl]+1;
                         std::complex<double> Htvalue; 
-                        if (Ifexc==0){
+                        if ((Ifexc==0)&&(std::abs(xi-xj)+std::abs(yi-yj)==1)){
                             auto phidag = dag(ctilde_array_psl[matele_l-1]);
                             auto psi = ctilde_array_psl[matele_r-1];
                             auto Ajdagup = op(sitesnew,"Adagup",j);
@@ -423,8 +423,11 @@ class Measure
                             
                             Htvalue = eltC(Mup) +eltC(Mdn); 
                         }
+                        else if ((Ifexc==0)&&(std::abs(xi-xj)+std::abs(yi-yj)==0))
+                        Htvalue = innerC(ctilde_array_psl[matele_l-1],Ht,ctilde_array_psl[matele_r-1]);
                         else
                         Htvalue = innerC(ctilde_array_psl[matele_l-1],Ht,ctilde_array_psl[matele_r-1]);
+
                         if(std::abs(Htvalue)<1e-15) Htvalue=0;
                         for (int sym_index = 0; sym_index < sym_num + 1; sym_index++){
                             int S_i=sym_ope(i,sym_index),S_j=sym_ope(j,sym_index),S_vl=sym_opevox(vl,sym_index),S_vr=sym_opevox(vr,sym_index);
@@ -556,7 +559,7 @@ class Measure
             {   
                 for (int j = 1; j <= N; j++)
                 {   
-                    //if ((Ifexc==0)&&(i!=j)) continue;
+                    if ((Ifexc==0)&&(i!=j)) continue;
                     if (label_visited[i-1][Nvor*(j-1)+vr]) continue;
                         if (script[j-1][vr]==N*Nvor) continue;
                         int matele_r = script[j-1][vr]+1;
@@ -736,25 +739,25 @@ class Measure
                 theta = 0;
                 break;
             case 1 :
-                theta = (psr - psl) * pi * (N / 2 - hs -dnspinnum) + (psr2 - psl2) * pi * N / 2;
+                theta = (psr - psl) * pi * (N / 2 - hs -dnspinnum) + (psr2 - psl2) * pi * (N / 2 -dnspinnum);
                 break;
             case 2 :
                 theta = 0;
                 break;
             case 3 :
-                theta = - (psr - psl) * pi * (N / 2 - hs -dnspinnum) - (psr2 - psl2) * pi * N / 2 ;
+                theta = - (psr - psl) * pi * (N / 2 - hs -dnspinnum) - (psr2 - psl2) * pi * (N / 2 -dnspinnum) ;
                 break;
             case 4 :
-                theta = (psr - psl) * pi / 2 * (N / 2 - hs -dnspinnum) + (psr2 - psl2) * pi * N / 4;
+                theta = (psr - psl) * pi / 2 * (N / 2 - hs -dnspinnum) + (psr2 - psl2) * pi / 2 * (N / 2  -dnspinnum);
                 break;
             case 5 :
-                theta = - (psr - psl) * pi / 2 * (N / 2 - hs -dnspinnum) - (psr2 - psl2) * pi * N / 4;
+                theta = - (psr - psl) * pi / 2 * (N / 2 - hs -dnspinnum) - (psr2 - psl2) * pi / 2 * (N / 2  -dnspinnum);
                 break;
             case 6 :
-                theta = (psr- psl) * (N / 2 - hs -dnspinnum) * pi / 2 + (psr2 - psl2) * N * pi / 4;
+                theta = (psr- psl) * (N / 2 - hs -dnspinnum) * pi / 2 + (psr2 - psl2)  * pi / 2 * (N / 2  -dnspinnum);
                 break;
             case 7 :
-                theta = - (psr- psl) * (N / 2 - hs -dnspinnum) * pi / 2 - (psr2 - psl2) * N * pi / 4;
+                theta = - (psr- psl) * (N / 2 - hs -dnspinnum) * pi / 2 - (psr2 - psl2)  * pi / 2 *(N / 2  -dnspinnum);
                 break;
             default :
                 theta = 0;

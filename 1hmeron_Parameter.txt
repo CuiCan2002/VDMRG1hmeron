@@ -1,13 +1,13 @@
 input
 {
-Nx = 6
-Ny = 6
+Nx = 8
+Ny = 8
 t  = 3.0
 J  = 1.0
 
-Ifphi0 = 0
+Ifphi0 = 1
 sweepnum = 30
-sweepmaxdim = 650
+sweepmaxdim = 350
 sweepcutoff = 1E-16
 
 Ifbasis = 0
@@ -15,16 +15,16 @@ Ifmeasure = 1
 Ifexc = 0
 holespin = 0
 holenum = 2
-pairsize = 3
+pairsize = 2
 measurenum = 650
 sigmatj = 1
 Phasestring = 1
-Ifsym = 1
-IfHt = 0
-IfHJ = 0
+Ifsym = 0
+IfHt = 1
+IfHJ = 1
 IfZi = 1
-Ifnh =1
-IfA = 0
+Ifnh = 0
+IfA = 1
 
 
 }
